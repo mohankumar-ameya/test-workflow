@@ -1,17 +1,26 @@
-import os from 'node:os';
-import path from 'node:path';
-
 import express from 'express';
 import request from 'supertest';
-import { describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { createApp } from '../src/app.js';
 import { ApiError, handleError, handleNotFound } from '../src/errors.js';
-
-const tempDataFile = path.join(os.tmpdir(), `todos-test-${process.pid}.json`);
+import { makeTempDataFile, startTestApp } from './helpers.js';
 
 describe('createApp error handling', () => {
-  const app = createApp({ dataFile: tempDataFile });
+  /** @type {import('express').Express} */
+  let app;
+  /** @type {() => Promise<void>} */
+  let cleanup;
+
+  beforeAll(async () => {
+    const temp = await makeTempDataFile();
+    cleanup = temp.cleanup;
+    app = await startTestApp(temp.dataFile);
+  });
+
+  afterAll(async () => {
+    await cleanup();
+  });
 
   it('returns 400 INVALID_JSON for a malformed JSON body', async () => {
     const res = await request(app)
@@ -50,8 +59,8 @@ describe('createApp error handling', () => {
     expect(res.headers['x-powered-by']).toBeUndefined();
   });
 
-  it('rejects a missing dataFile option', () => {
-    expect(() => createApp({ dataFile: '' })).toThrow(TypeError);
+  it('rejects a missing store option', () => {
+    expect(() => createApp({})).toThrow(TypeError);
   });
 });
 
