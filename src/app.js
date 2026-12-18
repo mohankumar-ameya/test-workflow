@@ -1,6 +1,7 @@
 import express from 'express';
 
 import { handleError, handleNotFound } from './errors.js';
+import { createTodosRouter } from './todos-router.js';
 
 /**
  * @typedef {object} AppOptions
@@ -22,6 +23,8 @@ export function createApp(options) {
   const app = express();
   app.disable('x-powered-by');
   app.use(express.json({ limit: '10kb' }));
+
+  app.use('/todos', createTodosRouter(store));
 
   app.use(handleNotFound);
   app.use(handleError);
