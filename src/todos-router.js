@@ -2,7 +2,8 @@ import { randomUUID } from 'node:crypto';
 
 import express from 'express';
 
-import { validateCreate } from './validate.js';
+import { ApiError } from './errors.js';
+import { validateCreate, validatePatch } from './validate.js';
 
 /**
  * Wrap an async handler so a rejected promise reaches the error handler
@@ -23,6 +24,14 @@ function wrapAsync(handler) {
  */
 function sortByCreatedAt(todos) {
   return todos.sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
+}
+
+/**
+ * @param {string} id
+ * @returns {ApiError}
+ */
+function buildNotFoundError(id) {
+  return new ApiError(404, 'NOT_FOUND', `Todo ${id} not found`);
 }
 
 /**
@@ -52,6 +61,29 @@ export function createTodosRouter(store) {
         draft.push(todo);
       });
       res.status(201).json(todo);
+    }),
+  );
+
+  // Any id that matches no todo (including a non-UUID) is a 404.
+  router.get('/:id', (req, res) => {
+    const todo = store.list().find((item) => item.id === req.params.id);
+    if (todo === undefined) throw buildNotFoundError(req.params.id);
+    res.status(200).json(todo);
+  });
+
+  router.patch(
+    '/:id',
+    wrapAsync(async (req, res) => {
+      const patch = validatePatch(req.body);
+      const { id } = req.params;
+      // Look up inside the queued change so a concurrent DELETE cannot slip in between.
+      const updated = await store.mutate((draft) => {
+        const todo = draft.find((item) => item.id === id);
+        if (todo === undefined) throw buildNotFoundError(id);
+        Object.assign(todo, patch);
+        return { ...todo };
+      });
+      res.status(200).json(updated);
     }),
   );
 

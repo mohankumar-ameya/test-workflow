@@ -2,11 +2,18 @@ import { ApiError } from './errors.js';
 
 const TITLE_MAX_LENGTH = 200;
 const CREATE_FIELDS = ['title', 'done'];
+const PATCH_FIELDS = ['title', 'done'];
 
 /**
  * @typedef {object} CreateInput
  * @property {string} title Trimmed title, 1-200 characters.
  * @property {boolean} done
+ */
+
+/**
+ * @typedef {object} PatchInput
+ * @property {string} [title] Trimmed title, 1-200 characters.
+ * @property {boolean} [done]
  */
 
 /**
@@ -49,6 +56,15 @@ function parseTitle(value) {
 }
 
 /**
+ * @param {unknown} value
+ * @returns {boolean}
+ */
+function parseDone(value) {
+  if (typeof value !== 'boolean') throw buildValidationError('"done" must be a boolean');
+  return value;
+}
+
+/**
  * Validate a POST /todos body. No type coercion.
  * @param {unknown} body
  * @returns {CreateInput}
@@ -59,10 +75,25 @@ export function validateCreate(body) {
   if (!('title' in fields)) throw buildValidationError('"title" is required');
   const title = parseTitle(fields.title);
 
-  let done = false;
-  if ('done' in fields) {
-    if (typeof fields.done !== 'boolean') throw buildValidationError('"done" must be a boolean');
-    done = fields.done;
-  }
+  const done = 'done' in fields ? parseDone(fields.done) : false;
   return { title, done };
+}
+
+/**
+ * Validate a PATCH /todos/:id body. At least one field is required.
+ * @param {unknown} body
+ * @returns {PatchInput}
+ * @throws {ApiError} 400 VALIDATION_ERROR naming the bad field.
+ */
+export function validatePatch(body) {
+  const fields = requireObjectWithFields(body, PATCH_FIELDS);
+  if (Object.keys(fields).length === 0) {
+    throw buildValidationError(`Request body must contain at least one of: ${PATCH_FIELDS.join(', ')}`);
+  }
+
+  /** @type {PatchInput} */
+  const patch = {};
+  if ('title' in fields) patch.title = parseTitle(fields.title);
+  if ('done' in fields) patch.done = parseDone(fields.done);
+  return patch;
 }
