@@ -4,7 +4,7 @@ Todo List REST API (Node + Express, JSON file storage).
 
 ## Run
 
-Requires Node.js 20 or newer.
+Requires Node.js 20.19 or newer.
 
 ```bash
 npm install
