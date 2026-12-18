@@ -87,5 +87,18 @@ export function createTodosRouter(store) {
     }),
   );
 
+  router.delete(
+    '/:id',
+    wrapAsync(async (req, res) => {
+      const { id } = req.params;
+      await store.mutate((draft) => {
+        const index = draft.findIndex((item) => item.id === id);
+        if (index === -1) throw buildNotFoundError(id);
+        draft.splice(index, 1);
+      });
+      res.status(204).end();
+    }),
+  );
+
   return router;
 }
